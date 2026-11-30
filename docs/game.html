@@ -1131,13 +1131,14 @@ function track(event, props) {
   try { window.posthog && posthog.capture(event, props); } catch (e) {}
 }
 
-// The one AI/API call: ask the local server (server.js) for a one-line taunt + tip.
-// Where there is no server (e.g. GitHub Pages) the request 404s and we simply show nothing.
+// The one AI/API call: ask our server for a one-line taunt + tip.
+// The server is server.js when running locally, or api/coach.js on the live Vercel site.
+// Both hold the Anthropic key server-side; the browser never sees it.
 let coachLine = '';
 let coachSeq = 0;   // lets us ignore a reply that belongs to an older run
-// The coach needs server.js, which only exists when running locally. On the static hosted copy
-// (GitHub Pages) there is nothing to call, so skip it instead of logging a guaranteed failure.
-const COACH_AVAILABLE = ['localhost', '127.0.0.1'].includes(location.hostname);
+// GitHub Pages is static (no server), so skip the call there instead of logging a guaranteed failure.
+// If the coach is rate-limited or down, the game just shows no coach line.
+const COACH_AVAILABLE = ['localhost', '127.0.0.1'].includes(location.hostname) || location.hostname.endsWith('.vercel.app');
 async function askCoach() {
   if (!COACH_AVAILABLE) return;
   const mySeq = ++coachSeq;
