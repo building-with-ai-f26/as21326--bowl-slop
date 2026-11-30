@@ -1,0 +1,6 @@
+{
+  "outputDirectory": "docs",
+  "functions": {
+    "api/coach.js": { "maxDuration": 10 }
+  }
+}

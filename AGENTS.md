@@ -5,8 +5,8 @@
 ## 1. Project Overview
 - **What this repo builds:** Mount Neverest, a browser tower-climbing game with icy, momentum-based jumps and four parody heroes, plus its Product Page.
 - **Primary user & core workflow:** NYU students with 5–10 spare minutes: open link → pick a hero → climb (dodge villain beams, grab power-ups, ride moving and slanted platforms) → fall → read a one-line AI coach tip → retry. Full PRD in `docs/index.html`.
-- **Tech stack:** Game = plain JavaScript + Canvas, no build step: `docs/game.html` (physics, levels, enemies, power-ups, menus, keyboard + touch/tilt controls), `docs/characters.js` (hero perks and villain art), `docs/audio.js` (Web Audio music and sound effects, no files). Coach = a small dependency-free Node server (`server.js`) that serves `docs/` and exposes `POST /api/coach`, which calls Claude Haiku through the Anthropic API. Analytics = PostHog (public `phc_` project key in the HTML; it can only send events). Hosted on GitHub Pages from `/docs` (static, so the coach only works locally).
-- **Structure:** `docs/index.html` Product Page + living PRD + build log · `docs/game.html`, `characters.js`, `audio.js` the game · `server.js` local server + AI call · `journal/` optional notes · `.env` (git-ignored) holds the Anthropic API key.
+- **Tech stack:** Game = plain JavaScript + Canvas, no build step: `docs/game.html` (physics, levels, enemies, power-ups, menus, keyboard + touch/tilt controls), `docs/characters.js` (hero perks and villain art), `docs/audio.js` (Web Audio music and sound effects, no files). Coach = a small dependency-free Node server (`server.js`) that serves `docs/` and exposes `POST /api/coach`, which calls Claude Haiku through the Anthropic API. Analytics = PostHog (public `phc_` project key in the HTML; it can only send events). Hosted on Vercel: `docs/` is the site and `api/coach.js` is the serverless coach (key in Vercel's environment variables). The older GitHub Pages copy from `/docs` is static, so the coach is off there.
+- **Structure:** `docs/index.html` Product Page + living PRD + build log · `docs/game.html`, `characters.js`, `audio.js` the game · `server.js` local server + AI call · `api/coach.js` the same AI call as a Vercel function, with rate limit and daily cap · `vercel.json` / `.vercelignore` Vercel config · `SECURITY.md` risks and controls · `journal/` optional notes · `.env` (git-ignored) holds the Anthropic API key.
 - **Rule for content:** original parody characters only. No licensed characters, art or promo material in this public repo.
 
 ## 2. Commands
@@ -23,3 +23,16 @@
 4. **Verify changes:** Run relevant checks. For a reproducible logic bug, use a failing test to demonstrate the fix when practical. Record manual checks and known limitations; follow the selected Build 4 evaluation track.
 5. **Zero secrets in code:** Never hardcode API keys, tokens, or credentials. Always read from environment variables (`.env`) and update `.env.example` when new variables are needed.
 6. **Stop when looping:** If a fix fails twice in a row, stop, summarize what failed, and ask the human before trying a third approach.
+
+## 4. Shipping (Vercel)
+- **Deploy:** push to `main`; Vercel builds automatically. No build step: `docs/` is served as-is and `api/coach.js` becomes the function.
+- **Secrets:** `ANTHROPIC_API_KEY` lives only in Vercel → Settings → Environment Variables. Never in code, the repo, chat or screenshots. Optional: `COACH_MODEL`, `COACH_DAILY_CAP`, `COACH_ENABLED=false` (kill switch).
+- **After a deploy:** play one run on the live link and check that a coach line appears and `coach_received` shows in PostHog.
+
+## 5. Ask me first
+- Anything that spends money, changes the rate limit or cap, or touches Vercel or Anthropic settings.
+- Adding a dependency or a new API call.
+
+## 6. Rules from real mistakes
+- **Haiku thinking ate the whole reply (Build 2):** keep `thinking: {type: "disabled"}` and a small `max_tokens` for one-line answers.
+- **A public URL needs limits before it needs features (Build 3/4):** never ship an endpoint that calls a paid API without a per-visitor limit, a cap and a kill switch.

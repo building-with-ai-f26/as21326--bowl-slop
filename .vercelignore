@@ -1,0 +1,6 @@
+# Vercel serves docs/ as the site and api/ as the server function. Nothing else needs to ship.
+server.js
+.env
+.env.*
+journal/
+tests/
