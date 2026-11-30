@@ -586,7 +586,7 @@ function startGame() {
   elapsed = 0; score = 0; bestFloor = startN; combo = 0; comboTimer = 0; lastFloor = startN;
   resetEnemy();
   message = ''; messageTimer = 0;
-  kickChain = 0; fire = false; fireGlow = 0; fireMsgTimer = 0; shake = 0; musicTick = 0; jumpBuf = 0;
+  kickChain = 0; fire = false; fireGlow = 0; fireMsgTimer = 0; shake = 0; musicTick = 0; jumpBuf = 0; firstJumpT = null;
   particles = [];
   touches.clear(); recalcTouches(); tiltNeutral = null; tiltVal = 0;   // tilt is calibrated to the phone's angle at the start of every run
   mode = 'play';
@@ -685,6 +685,7 @@ function update() {
     const kick = p.wallKick > 0;
     p.vy = -(s.jump + Math.abs(p.vx) * 0.9 + (kick ? 3 : 0)) * (springOn ? 1.3 : 1);
     p.onGround = false; p.coyote = 0; jumpBuf = 0;
+    if (firstJumpT === null) firstJumpT = elapsed;   // Build 4: the tower's 5-second countdown starts here
     p.squash = 1.3;
     if (kick) wallKickJump(); else window.sfx?.('jump');
   } else if (jumpBuf > 0 && !p.onGround && !(perk === 'airjump' && p.vy > 0 && floorJustBelow(p, 24))) {
@@ -753,8 +754,11 @@ function update() {
   while (floors[floors.length - 1].y > camY - FLOOR_GAP * 2) addFloor(floors[floors.length - 1].n + 1);
   floors = floors.filter(f => f.y < camY + H + FLOOR_GAP);
 
-  // The tower "comes down": camera starts creeping up after 5s and speeds up over time
-  if (elapsed > 5) scrollSpeed = Math.min(5, 0.6 + (elapsed - 5) / 25);
+  // The tower "comes down": camera starts creeping up 5s after your first jump and speeds up over time.
+  // Build 4: it waits for the first jump (a first-time phone player sat on floor 0 until it scrolled away), and it
+  // starts at half speed, reaching full speed 10s later (4 of 16 tester runs ended within 3s of the tower starting).
+  const towerT = firstJumpT === null ? 0 : elapsed - firstJumpT;
+  if (towerT > 5) scrollSpeed = Math.min(5, 0.6 + (towerT - 5) / 25) * Math.min(1, 0.5 + (towerT - 5) / 20);
   camY -= scrollSpeed;
   const pushLine = camY + H * 0.3;              // climbing fast pulls the camera up with you
   if (p.y < pushLine) camY -= (pushLine - p.y) * 0.15;
@@ -891,7 +895,8 @@ const MIN_GAP = 90;            // guaranteed clear vertical gap between neighbou
 const BEAM_COLORS = { marinara: '#f43f5e', soggy: '#60a5fa', taxman: '#4ade80', lunk: '#c084fc' };
 let enemy = null;              // {state,t,age,side,x,homeX,volleys,beams:[y..],hit,chargeLen}
 let enemyCd = 0, enemyIntro = false, hitFlash = 0;
-let runNumber = 0, beamHits = 0;   // Build 4 analytics: runs this visit (retry count) and villain-beam hits this run
+let runNumber = 0, beamHits = 0;
+let firstJumpT = null;           // Build 4: seconds into the run of the first jump; the tower waits for it (testers' first runs ended on floor 0 without a jump)   // Build 4 analytics: runs this visit (retry count) and villain-beam hits this run
 
 function resetEnemy() { enemy = null; enemyCd = 120; enemyIntro = false; hitFlash = 0; }   // first villain after ~2s
 
@@ -1118,7 +1123,7 @@ function gameOver() {
     highScore = score;
     try { localStorage.setItem('slipup-high', String(highScore)); } catch (e) {}
   }
-  track('run_ended', { character: player.ch.name, floor: bestFloor, score, seconds: Math.round(elapsed), run_number: runNumber, beam_hits: beamHits });
+  track('run_ended', { character: player.ch.name, floor: bestFloor, score, seconds: Math.round(elapsed), run_number: runNumber, beam_hits: beamHits, first_jump_s: firstJumpT === null ? null : Math.round(firstJumpT * 10) / 10 });
   askCoach();
 }
 // Analytics helper: never let a blocked/failed PostHog break the game.
@@ -1257,7 +1262,13 @@ function drawHUD() {
   if (fireMsgTimer > 0) text('ON FIRE!', W / 2, H / 2 - 70 - (90 - fireMsgTimer) * 0.3, 22, flick);
   if (messageTimer > 0) text(message, W / 2, H / 2 - 120, 13, '#fde047');
   if (isTouch) drawTouchHints();
-  if (elapsed < 5) {
+  if (firstJumpT === null) {           // Build 4: until the first jump, a big pulsing jump prompt (the tower is waiting)
+    const pulse = 0.6 + 0.4 * Math.abs(Math.sin(elapsed * 4));
+    const big = !isTouch ? 'PRESS SPACE TO JUMP' : controlMode === 'tilt' ? 'TAP ANYWHERE TO JUMP' : 'TAP THE MIDDLE TO JUMP';
+    ctx.globalAlpha = pulse; text(big, W / 2, H / 2 + 40, 14, '#fde047'); ctx.globalAlpha = 1;
+    text('The tower starts moving after your first jump', W / 2, H / 2 + 64, 7);
+  }
+  if (firstJumpT === null || elapsed - firstJumpT < 5) {
     const hint = !isTouch ? 'Run, then jump. Faster run = higher jump.' : controlMode === 'tilt' ? 'TILT TO MOVE · TAP TO JUMP' : 'HOLD LEFT / RIGHT · TAP MIDDLE TO JUMP';
     text(hint, W / 2, H - 30, 8);
   }
