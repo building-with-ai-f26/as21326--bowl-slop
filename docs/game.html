@@ -58,7 +58,8 @@ const MIN_FLOOR_W = 70 * FLOOR_W_SCALE;
 const SLANT_FROM = 100;       // floors above this number may be tilted (slippery ramps)
 const SLANT_SLIDE = 0.55;     // downhill pull per tick = sin(angle) * this (* 0.25 with grip boots)
 const SLANT_FRICTION = 0.35;  // coasting friction on a slant is only this fraction of the normal friction, so you really slide
-const SETTLE_SPEED = 4;       // Build 4: below this coasting speed (px/tick) on flat ice you stop quickly instead of drifting off the edge
+const SETTLE_SPEED = 4;       // Build 4: below this coasting speed (px/tick) on flat ice, friction is SETTLE_FRICTION times stronger
+const SETTLE_FRICTION = 1.55; // Build 4: so letting go at slow speed stops you in about 2/3 of the old distance (testers: "very slippery")
 const SPEED_LIMIT = 40;       // safety ceiling only (~4.5x a normal run): without it, wall-to-wall bouncing grows speed to Infinity and crashes the game
 
 // ---------- Parody characters (vector art drawn with canvas shapes) ----------
@@ -655,7 +656,7 @@ function update() {
   const perk = perkOf(p.ch);
   const limit = perk === 'speed' ? 46 : SPEED_LIMIT;          // speed perk: higher top speed
   const groundAccel = perk === 'speed' ? s.accel * 1.1 : s.accel;  // ...and +10% ground accel
-  const accel = p.onGround ? groundAccel : s.accel * 0.75;   // Build 4: air steering 0.6 -> 0.75 (testers: "not enough control")
+  const accel = p.onGround ? groundAccel : s.accel * 0.7;    // Build 4: air steering 0.6 -> 0.7 (testers: "not enough control")
   const lAmt = leftAmt(), rAmt = rightAmt();     // 0 or 1 for keys / touch; 0..1 for tilt
   const gripOn = powerT.grip > 0, springOn = powerT.spring > 0;
   const slope = (p.onGround && prevOn && prevOn.slant) || 0;      // tilt of the floor we are standing on (radians, 0 = flat)
@@ -666,7 +667,7 @@ function update() {
   if (lAmt === 0 && rAmt === 0 && p.onGround) {
     let decay = gripOn ? 0.85 : s.grip - 0.025 - 0.02 * (weight - 1);
     if (slope) decay = 1 - (1 - decay) * SLANT_FRICTION;            // ice on a slope: much weaker friction
-    else if (Math.abs(p.vx) < SETTLE_SPEED) decay = Math.min(decay, 0.8);   // Build 4: slow drifts settle fast so you can line up a jump; full-speed slides keep their momentum
+    else if (Math.abs(p.vx) < SETTLE_SPEED) decay = 1 - (1 - decay) * SETTLE_FRICTION;   // Build 4: slow drifts settle a bit sooner so you can line up a jump; full-speed slides keep their momentum
     p.vx *= decay;
   }
   // No normal top speed: the longer you run, the faster you go. The main brake is a little
