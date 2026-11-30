@@ -589,7 +589,8 @@ function startGame() {
   touches.clear(); recalcTouches(); tiltNeutral = null; tiltVal = 0;   // tilt is calibrated to the phone's angle at the start of every run
   mode = 'play';
   coachLine = '';
-  track('run_started', { character: player.ch.name });
+  runNumber++; beamHits = 0;
+  track('run_started', { character: player.ch.name, run_number: runNumber, input: isTouch ? controlMode : 'keyboard' });
   window.sfx?.('start');
   window.music?.start(player.ch.id || player.ch.name);
 }
@@ -887,6 +888,7 @@ const MIN_GAP = 90;            // guaranteed clear vertical gap between neighbou
 const BEAM_COLORS = { marinara: '#f43f5e', soggy: '#60a5fa', taxman: '#4ade80', lunk: '#c084fc' };
 let enemy = null;              // {state,t,age,side,x,homeX,volleys,beams:[y..],hit,chargeLen}
 let enemyCd = 0, enemyIntro = false, hitFlash = 0;
+let runNumber = 0, beamHits = 0;   // Build 4 analytics: runs this visit (retry count) and villain-beam hits this run
 
 function resetEnemy() { enemy = null; enemyCd = 120; enemyIntro = false; hitFlash = 0; }   // first villain after ~2s
 
@@ -970,7 +972,7 @@ function beamsHitPlayer(e) {
 // A hit knocks the player DOWN. The camera keeps scrolling, so the lost height can end the run.
 function hitPlayer(e) {
   const p = player;
-  e.hit = true;
+  e.hit = true; beamHits++;
   p.vy = 10; p.y += 4; p.onGround = false; p.on = null; p.coyote = 0; jumpBuf = 0;   // y+=4 so we don't re-land on the same floor
   kickChain = 0; endCombo();                                        // chain and combo end (fire mode follows)
   shake = Math.max(shake, 8); hitFlash = 24;
@@ -1113,7 +1115,7 @@ function gameOver() {
     highScore = score;
     try { localStorage.setItem('slipup-high', String(highScore)); } catch (e) {}
   }
-  track('run_ended', { character: player.ch.name, floor: bestFloor, score, seconds: Math.round(elapsed) });
+  track('run_ended', { character: player.ch.name, floor: bestFloor, score, seconds: Math.round(elapsed), run_number: runNumber, beam_hits: beamHits });
   askCoach();
 }
 // Analytics helper: never let a blocked/failed PostHog break the game.
