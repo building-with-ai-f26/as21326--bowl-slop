@@ -162,7 +162,7 @@
     <section id="live-demo">
       <h2>Product Showcase (Prototype / Live App / 2-Min Video)</h2>
       <p>
-        <strong>Current Status:</strong> Build 3 (in progress): villains, power-ups, moving and slanted platforms, sound and phone controls added to the Build 2 game, which has a real AI call (Claude Haiku writes a one-line coach tip when you lose; runs locally with <code>node server.js</code>) + PostHog analytics on this page and in the game<br />
+        <strong>Current Status:</strong> Build 4 (Track B, Nov 30): tested with outside players and fixed the top three snags from their PostHog replays (slippery controls, a first run where a phone player never jumped, and runs that ended seconds after the tower started moving). Builds on Build 3's villains, power-ups, moving and slanted platforms, sound and phone controls, and the Build 2 game, which has a real AI call (Claude Haiku writes a one-line coach tip when you lose; runs locally with <code>node server.js</code>) + PostHog analytics on this page and in the game<br />
         <strong>Demo:</strong> <a href="game.html">Play the game →</a> (laptop: arrows/WASD to move, Space to jump; phone: tap to start, tilt or touch to steer, sound on). The AI coach line only appears when run locally; this hosted page is static and has no server.
       </p>
       <img src="img/gameplay.png" alt="Gameplay: Lunk mid-jump on floor 11 with a 7-floor combo" style="max-width: 320px; width: 100%; border-radius: 8px; border: 1px solid var(--border);" />
@@ -184,7 +184,7 @@
 
       <h3>2. Scope & Explicit Non-Goals</h3>
       <ul>
-        <li><strong>In Scope (Core Workflow):</strong> Open link → pick a character → run on slippery floors and build speed for bigger jumps → climb faster than the tower scrolls → fall → see score, best, and a one-line AI coach tip → restart with one key. From floor 20 platforms start to move, from floor 50 a villain flies in and fires beams you have to dodge, from floor 100 some platforms tilt, and power-ups float by.</li>
+        <li><strong>In Scope (Core Workflow):</strong> Open link → pick a character → <em>(v4)</em> the tower waits for your first jump, with a big jump prompt → run on slippery floors and build speed for bigger jumps → climb faster than the tower scrolls → fall → see score, best, and a one-line AI coach tip → restart with one key. From floor 20 platforms start to move, from floor 50 a villain flies in and fires beams you have to dodge, from floor 100 some platforms tilt, and power-ups float by.</li>
         <li><strong>Out of Scope #1:</strong> Accounts and online leaderboards. <em>(v2 change: there is now a tiny local server, but only to hold the API key and make the AI call. It stores nothing.)</em> Best score lives only in your own browser.</li>
         <li><strong>Out of Scope #2:</strong> Native app or app-store release. It stays a web page that runs on a laptop or phone browser. <em>(v3 change: phone tilt/touch controls are now in scope.)</em></li>
         <li><strong>Out of Scope #3:</strong> Story mode, a points shop, or any monetization. <em>(v3 change: power-ups and enemies are now in scope.)</em></li>
@@ -192,6 +192,7 @@
 
       <h3>3. How It Works Under the Hood & Riskiest Assumption (Week 2+)</h3>
       <p><strong>Riskiest Assumption:</strong> That a 60-second game this simple makes someone press retry. If a first-time player plays one run and leaves, nothing else matters. A smaller technical risk is that the AI call is slow or fails and makes the game feel broken.</p>
+      <p><strong>What Build 4 found (v4):</strong> Retry held up with the players PostHog recorded: Blaine pressed retry 9 times and Max 5 times, in runs of 7 to 39 seconds. The open question moved earlier, to the very first run: Blaine's first run on a phone ended on floor 0 without a jump, and Blaine didn't come back for 10 minutes. Of the earlier testers, one went back to Tetris, so the next risk is whether a player who stops comes back later. <code>run_ended</code> now also records <code>run_number</code>, <code>beam_hits</code> and <code>first_jump_s</code> to measure this.</p>
       <p><strong>How Build 2 tests it:</strong> PostHog records <code>run_started</code> and <code>run_ended</code> for every run, so I can count runs per player and per session and watch session replays of first-time players. The coach call is fire-and-forget: if it is slow or fails the game keeps working, and <code>coach_received</code> / <code>coach_failed</code> events measure how often that happens. After the fix below, 12 of 12 test calls succeeded in about 1–2 seconds.</p>
       <p><strong>Simple Architecture:</strong> [Player loses a run in the browser] → [<code>game.html</code> sends character, floor, score to <code>POST /api/coach</code>] → [<code>server.js</code> (local Node, holds <code>ANTHROPIC_API_KEY</code> from <code>.env</code>) calls the Claude API, model <code>claude-haiku-5-5</code>] → [one-sentence taunt + tip returns and is drawn on the game-over screen]. In parallel, the PostHog snippet in the browser sends pageviews, clicks, game events and session replay to PostHog. The API key never reaches the browser; only PostHog's public project key does.</p>
       <p><strong>What would break:</strong> no <code>.env</code> key → the server returns 503 and the game just shows no tip. No server (this GitHub Pages site) → the request 404s and the game shows no tip. A slow reply is ignored if the player already restarted.</p>
@@ -207,8 +208,8 @@
           <div class="stat-value">≈ $0.000035 (about 133 input + 43 output tokens at Haiku 5.5 rates of $0.10 / $0.50 per million), so about 4 cents per 1,000 games</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label">User Evidence (Analytics from Build 2)</div>
-          <div class="stat-value">[Not yet measured]</div>
+          <div class="stat-label">User Evidence (Build 4, PostHog)</div>
+          <div class="stat-value">2 recorded outside testers, 16 runs (10 and 6 per person, so 9 and 5 retries). Median run 18 seconds; best floors 54 and 48. 4 of 16 runs ended within 8 seconds.</div>
         </div>
         <div class="stat-box">
           <div class="stat-label">Sponsor Call (Week 6)</div>
@@ -253,10 +254,19 @@
       <div class="log-entry">
         <h3>Build 4 · Test.py: Choose Track A or Track B (Due Nov 30)</h3>
         <ul>
-          <li><strong>Chosen track:</strong> [A: 10-case domain eval and one outside target-user review; OR B: 3–5 outside users and replay findings]</li>
-          <li><strong>Results and improvements:</strong> [Before/after evidence; for Track B, fixes to the top three friction points]</li>
-          <li><strong>PRD v4 changes:</strong> [What the evidence changed]</li>
-          <li><strong>Cost & time this week:</strong> $[0.00] · [0] hours</li>
+          <li><strong>Chosen track:</strong> B, outside users and replay findings. Testers were told the game records anonymous play stats and a screen replay, and got no coaching on the controls.</li>
+          <li><strong>Who played:</strong> Five people outside class. Two accounting classmates and my girlfriend played on laptops before replay recording was working, so their findings are what they told me. Two friends, Max (iPad) and Blaine (iPhone), played on Nov 29 with PostHog recording: 16 runs and two full canvas replays. My podmates also played, but they count as pod check-ins, not outside testers.</li>
+          <li><strong>What they tried:</strong> Blaine picked Lunk and stayed with Lunk for all 10 runs, reaching floor 54 at best. Max tried all four heroes in 6 runs (Super Marinara, Soggy, Tax-Man, Lunk, then Super Marinara again for a best of floor 48). Both pressed retry in under 8 seconds after dying, every time but once (Blaine's 10-minute break after the first run).</li>
+          <li><strong>Where they struggled (top 3) and the fix for each:</strong>
+            <ol>
+              <li><em>Slippery controls.</em> The laptop testers told me the hero was very slippery and hard to control, though they liked rocketing up and liked that it was hard. <em>Before:</em> letting go at low speed, the hero coasted 49 to 79 px (by hero) and air steering was 60% of ground strength. <em>After:</em> slow-speed friction is 1.55x stronger, so the same coast is 32 to 54 px (about 2/3), and air steering is 70%. Fast slides, ramps and jump heights are unchanged.</li>
+              <li><em>First run on a phone: no jump.</em> Blaine's replay shows the first run ending on floor 0 after 8 seconds without a single jump (the jump hint was small text at the bottom), then 10 minutes before Blaine tried again. <em>Before:</em> the tower started moving 5 seconds after the run began, jump or not. <em>After:</em> the tower waits for your first jump, and a big pulsing "TAP THE MIDDLE TO JUMP" (laptop: "PRESS SPACE TO JUMP") shows until then.</li>
+              <li><em>Runs ending right after the tower starts.</em> 4 of 16 recorded runs ended within 8 seconds, so within 3 seconds of the tower starting to move (Blaine twice, Max once on Soggy, plus Blaine's floor-0 run). <em>Before:</em> the tower started at 0.6 px per frame. <em>After:</em> it starts at half that and reaches the old speed 10 seconds later; from 15 seconds on, the game is unchanged.</li>
+            </ol>
+          </li>
+          <li><strong>What broke:</strong> My Nov 29 commit never landed (GitHub wasn't signed in on the machine I committed from), so all Build 4 commits are on Nov 30. The earlier testers played before canvas replay was on, so there are no replays of them. The new fixes have not been retested with outside players yet; that is the first thing for Build 5.</li>
+          <li><strong>PRD v4 changes:</strong> Section 3 now records what testing found: retry holds up, the risk moved to the first run and to coming back later. First-run onboarding (the tower waits for your first jump) is now in scope.</li>
+          <li><strong>Cost & time this week:</strong> Under $1 (the AI coach only runs locally with server.js; the hosted copy on GitHub Pages skips the call) · 3 hours</li>
         </ul>
       </div>
 
