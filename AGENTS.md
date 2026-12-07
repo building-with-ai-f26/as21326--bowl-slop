@@ -25,7 +25,8 @@
 6. **Stop when looping:** If a fix fails twice in a row, stop, summarize what failed, and ask the human before trying a third approach.
 
 ## 4. Shipping (Vercel)
-- **Deploy:** push to `main`; Vercel builds automatically. No build step: `docs/` is served as-is and `api/coach.js` becomes the function.
+- **Deploy:** the Vercel project `mount-neverest` is NOT linked to GitHub. Push to `main` (updates GitHub Pages), then run `vercel deploy --prod` from a folder linked to `mount-neverest` holding `docs/`, `api/`, `vercel.json` and `.vercelignore`. No build step: `docs/` is served as-is and `api/coach.js` becomes the function.
+- **Rollback:** Vercel → Deployments → previous deploy → Instant Rollback (free plan: only the deploy right before the current one).
 - **Secrets:** `ANTHROPIC_API_KEY` lives only in Vercel → Settings → Environment Variables. Never in code, the repo, chat or screenshots. Optional: `COACH_MODEL`, `COACH_DAILY_CAP`, `COACH_ENABLED=false` (kill switch).
 - **After a deploy:** play one run on the live link and check that a coach line appears and `coach_received` shows in PostHog.
 
