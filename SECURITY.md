@@ -16,7 +16,7 @@ What the public game exposes, what could go wrong, and how each risk is handled.
 | Risk | Control |
 | --- | --- |
 | Someone spams the endpoint to run up the bill | Vercel firewall rule "Coach rate limit": 5 calls per minute per IP on `/api/coach`, then HTTP 429 (tested Nov 30: the 6th call in a minute got 429). The function also counts calls per IP in memory as a second layer. |
-| Many IPs at once | `COACH_DAILY_CAP` (default 300) calls per day per running server copy, then 429. Hard dollar ceiling: a monthly spend limit on the Anthropic key's workspace, set by the owner in the Anthropic console. |
+| Many IPs at once | `COACH_DAILY_CAP` (default 300) calls per day per running server copy, then 429. Hard dollar ceiling: a $20 monthly spend limit on the Anthropic key's workspace (Anthropic console, confirmed Dec 6). |
 | One expensive call | `max_tokens` 120 and a fixed one-sentence prompt. One call is about 110 input + 40 output tokens on Claude Haiku 5.5 ($0.10 / $0.50 per million), about $0.00003. |
 | Another website calls our endpoint from a visitor's browser | Only `POST` with `Content-Type: application/json`, and the `Origin` must be our own host, else 403. |
 | Prompt injection | The model never sees free text from players: only numbers and a hero name cleaned to letters, digits, spaces, `-` and `'`, max 40 characters. |
