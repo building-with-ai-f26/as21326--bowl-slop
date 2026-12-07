@@ -165,6 +165,8 @@
         <strong>Current Status:</strong> Build 5 (Dec 6): shipped and live on Vercel. Eight heroes (the four parody heroes plus Batman, Superman, SpongeBob and Aang), a new Slow Tower power-up, a gentler tower after floor 50, and the AI coach back on in production. The API key is only in Vercel's server settings, and a rollback to the previous release was rehearsed in 6 seconds. Builds on Build 4's tester fixes (less slippery controls, a tower that waits for your first jump), Build 3's villains, power-ups, moving and slanted platforms, sound and phone controls, and Build 2's real AI call (Claude Haiku writes a one-line coach tip when you lose) + PostHog analytics on this page and in the game.<br />
         <strong>Demo:</strong> <a href="https://mount-neverest.vercel.app/game.html">Play the live game on Vercel →</a> (laptop: arrows/WASD to move, Space to jump; phone: tap to start, tilt or touch to steer, sound on). The AI coach line shows on the game-over screen on the Vercel site. The old GitHub Pages game link now forwards to the Vercel game.
       </p>
+      <p><strong>2-minute video:</strong> the problem, a full run on the live app, and the analytics and test evidence. <a href="https://youtu.be/fKgCAjo_Q10">Watch on YouTube →</a></p>
+      <iframe src="https://www.youtube-nocookie.com/embed/fKgCAjo_Q10" title="Mount Neverest demo (2 minutes)" style="width: 100%; max-width: 720px; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; display: block; margin: 0 0 16px;" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
       <img src="img/gameplay.png" alt="Gameplay: Lunk mid-jump on floor 11 with a 7-floor combo" style="max-width: 320px; width: 100%; border-radius: 8px; border: 1px solid var(--border);" />
       <p class="meta">
         Prototype screenshot: Lunk (green cap, baguette for a sword) mid-jump on floor 11 during a 7-floor combo.
@@ -287,7 +289,7 @@
           </li>
           <li><strong>What broke / didn't work:</strong> My first rollback test failed: Vercel's free plan only rolls back to the <em>immediately previous</em> deploy, not to an older one (Nov 30's), and my timing script mistook a failed page load for success. I threw that result out and redid it against the previous deploy, checking which deployment the domain actually pointed to. The external Codex code review couldn't run (the OpenAI account was out of credits), so this release had only an AI self-review; it caught the Aang villain's name not matching its art. I can't change the GitHub repo's website link (it needs class-org admin rights).</li>
           <li><strong>PRD v5 changes:</strong> Scope now lists eight heroes and three power-ups; Section 3 has a launch-readiness paragraph (hosting, secrets, cost caps, rollback, kill switch, logs).</li>
-          <li><strong>2-Minute Video & Final Polish:</strong> [Link/embed above]</li>
+          <li><strong>2-Minute Video:</strong> <a href="https://youtu.be/fKgCAjo_Q10">youtu.be/fKgCAjo_Q10</a> (also embedded at the top of this page): the problem, a complete run on the live Vercel app with the AI coach tip, and PostHog evidence.</li>
           <li><strong>Cost & time this week:</strong> Under $1 (Anthropic API for coach lines and tests; Vercel free plan) · 3 hours</li>
         </ul>
       </div>
