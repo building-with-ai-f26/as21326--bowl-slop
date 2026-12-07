@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<script>
+  // The GitHub Pages copy has no server (so no AI coach): send players to the live Vercel game, keeping any ?floor= etc.
+  if (location.hostname.endsWith('github.io')) location.replace('https://mount-neverest.vercel.app/game.html' + location.search);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -33,6 +37,9 @@
 <canvas id="game" width="480" height="640"></canvas>
 <script src="audio.js"></script>
 <script src="characters.js"></script>
+<script src="art-vector.js"></script>
+<script src="art-pixel.js"></script>
+<script src="art-codex.js"></script>
 <script>
 // ---------- Setup ----------
 const canvas = document.getElementById('game');
@@ -233,12 +240,13 @@ const PARODY = [
   },
 ];
 
-// Roster: the four parody heroes, with their id / weight / perk merged in
+// Roster: the four parody heroes (id / weight / perk merged in), then Batman, Superman, SpongeBob, Aang
 const CHARACTERS = [
   ...PARODY.map(c => {
     const t = PARODY_TRAITS[c.name];
     return { ...c, id: t.id, stats: { ...c.stats, weight: t.weight }, perk: t.perk };
   }),
+  ...IP_CHARACTERS,
 ];
 const perkOf = ch => (ch.perk && ch.perk.id) || 'none';
 
@@ -422,7 +430,7 @@ let overAt = 0;                  // when the run ended (ms): ignores accidental 
 let selected = 0;
 let player, floors, camY, scrollSpeed, elapsed, score, bestFloor, combo, comboTimer, lastFloor, message, messageTimer;
 let kickChain = 0, fire = false, fireGlow = 0, fireMsgTimer = 0, shake = 0, musicTick = 0;
-let pickups = [], powerT = { spring: 0, grip: 0 };   // floating powerups {type,f,phase}; remaining ticks per active powerup
+let pickups = [], powerT = { spring: 0, grip: 0, slow: 0 };   // floating powerups {type,f,phase}; remaining ticks per active powerup
 let particles = [];              // {x,y,vx,vy,life,max,color,size,type[,text]} in world space; types: dust|spark|flame|confetti|text
 let highScore = 0;
 try { highScore = Number(localStorage.getItem('slipup-high')) || 0; } catch (e) {}
@@ -431,8 +439,28 @@ const QS = (() => { try { return new URLSearchParams(location.search); } catch (
 // ---------- Art styles: 'classic' (the built-in drawings) + whatever art-*.js registered in window.ART_STYLES ----------
 // ART_STYLES[key] = { label, heroes: {id: draw(t, air, speed)}, villains: {id: draw(t, firing)} }. A missing art file just means fewer styles.
 const ART_KEY = 'neverest-art-v2';     // v2: so a style picked while testing doesn't override the new default
-const ART_ORDER = [];
-const DEFAULT_ART = 'classic';
+const ART_ORDER = ['picks', 'vector', 'pixel', 'codex'];
+const DEFAULT_ART = 'picks';
+
+// "Picks": the same mix as the Skydance demo. Vector art for Batman, Superman and all their villains;
+// SpongeBob in pixel art, Aang in the codex pixel style. The four parody heroes have no entry, so they keep
+// their built-in (classic) drawings. To change a hero's look, edit PICK_OVERRIDES (hero id -> style key).
+const PICK_OVERRIDES = { spongebob: 'pixel', aang: 'codex' };
+(function registerPicks() {
+  const reg = window.ART_STYLES, vec = reg && reg.vector;
+  if (!vec) return;                                // no vector art loaded: nothing to build the mix from
+  const heroes = Object.assign({}, vec.heroes);
+  for (const [id, key] of Object.entries(PICK_OVERRIDES)) {
+    const fn = reg[key] && reg[key].heroes && reg[key].heroes[id];
+    if (typeof fn !== 'function') continue;
+    heroes[id] = function (...args) {              // pixel sprites must be drawn without smoothing, or they go blurry
+      const sm = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      try { return fn(...args); } finally { ctx.imageSmoothingEnabled = sm; }
+    };
+  }
+  reg.picks = { label: 'PICKS', heroes, villains: vec.villains };
+})();
 
 const artBroken = new Set();     // style:character combos whose draw threw once: they fall back to classic from then on
 const artRegistry = () => (window.ART_STYLES && typeof window.ART_STYLES === 'object') ? window.ART_STYLES : {};
@@ -576,7 +604,7 @@ function startGame() {
   const ch = CHARACTERS[selected];
   const startN = getStartFloor();
   player = { ch, x: W / 2 - PW / 2, y: -PH, vx: 0, vy: 0, onGround: true, facing: 1, angle: 0, squash: 1, floor: 0, anim: 0, wallKick: 0, coyote: 0, airJumps: 0, flaps: 0, on: null };   // on = the floor object we stand on (null in the air)
-  floors = []; pickups = []; powerT = { spring: 0, grip: 0 };
+  floors = []; pickups = []; powerT = { spring: 0, grip: 0, slow: 0 };
   for (let n = Math.max(0, startN - 3); n < Math.max(12, startN + 12); n++) addFloor(n);
   // Teleport to the start floor (floor 0 by default): stand centered on it, no points for skipped floors
   const home = floors.find(f => f.n === startN);
@@ -604,7 +632,8 @@ const R = {
   start: [100, 506, 280, 54], ctrl: [60, 562, 360, 52], ctrlFull: [60, 562, 360, 52],
   change: [90, 398, 300, 48],
 };
-const thumbRect = i => [60 + (i % 6) * 60, 377 + Math.floor(i / 6) * 62, 60, 62];
+const THUMB_COLS = 4, THUMB_X0 = 240 - THUMB_COLS * 30;   // 2 rows of 4, centred on the 480px canvas
+const thumbRect = i => [THUMB_X0 + (i % THUMB_COLS) * 60, 377 + Math.floor(i / THUMB_COLS) * 62, 60, 62];
 const stepSelected = d => { selected = (selected + CHARACTERS.length + d) % CHARACTERS.length; window.sfx?.('select'); };
 
 function menuTap(p) {
@@ -758,8 +787,10 @@ function update() {
   // Build 4: it waits for the first jump (a first-time phone player sat on floor 0 until it scrolled away), and it
   // starts at half speed, reaching full speed 10s later (4 of 16 tester runs ended within 3s of the tower starting).
   const towerT = firstJumpT === null ? 0 : elapsed - firstJumpT;
-  if (towerT > 5) scrollSpeed = Math.min(5, 0.6 + (towerT - 5) / 25) * Math.min(1, 0.5 + (towerT - 5) / 20);
-  camY -= scrollSpeed;
+  // Dec 6: past speed 2 (about when players reach floor 50 and the villains start, ~35s in) it keeps rising but
+  // 3x more slowly and tops out at 3.5 instead of 5: it was climbing to 4-5 a minute later, near impossible.
+  if (towerT > 5) scrollSpeed = towerSpeed(towerT - 5) * Math.min(1, 0.5 + (towerT - 5) / 20);
+  camY -= scrollSpeed * (powerT.slow > 0 ? SLOW_FACTOR : 1);   // hourglass power-up: the tower crawls
   const pushLine = camY + H * 0.3;              // climbing fast pulls the camera up with you
   if (p.y < pushLine) camY -= (pushLine - p.y) * 0.15;
 
@@ -807,10 +838,18 @@ function airPerkJump(p, perk, s) {
 const POWER = {
   spring: { label: 'JUMP BOOST!', secs: 10, color: '#22c55e' },     // jump velocity x1.3
   grip:   { label: 'GRIP BOOTS!', secs: 12, color: '#f97316' },     // much less slippery (coast decay 0.85, slant slide x0.25, harder braking)
+  slow:   { label: 'SLOW TOWER!', secs: 8,  color: '#38bdf8' },     // the tower climbs at SLOW_FACTOR speed
 };
+const POWER_TYPES = Object.keys(POWER);
+const SLOW_FACTOR = 0.4;
+// Tower speed (px per tick) t seconds after it starts: +1 every 25s up to 2, then +1 every 75s, max 3.5
+function towerSpeed(t) {
+  const fast = 0.6 + t / 25;
+  return fast <= 2 ? fast : Math.min(3.5, 2 + (t - 35) / 75);
+}
 function maybePickup(f) {
   if (f.n < 5 || pickups.length >= 3 || Math.random() >= 1 / 9) return;
-  pickups.push({ type: Math.random() < 0.5 ? 'spring' : 'grip', f, phase: Math.random() * 6.28 });
+  pickups.push({ type: POWER_TYPES[Math.floor(Math.random() * POWER_TYPES.length)], f, phase: Math.random() * 6.28 });
 }
 const pickupPos = k => { const x = k.f.x + k.f.w / 2; return { x, y: surfaceY(k.f, x) - 26 }; };   // rides moving floors, sits above a slope
 function updatePickups() {
@@ -825,7 +864,7 @@ function updatePickups() {
 }
 function collectPickup(k, q) {
   const def = POWER[k.type];
-  powerT[k.type] = def.secs * 60;                                // same type = timer refresh; the other type keeps running
+  powerT[k.type] = def.secs * 60;                                // same type = timer refresh; other types keep running
   for (let i = 0; i < 18; i++) spawn(q.x, q.y, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6 - 1, 20 + Math.random() * 14, i % 3 ? def.color : '#fff', 2 + Math.random() * 2.5, 'spark');
   spawn(q.x, q.y - 22, 0, -0.8, 55, def.color, 9, 'text', def.label);
   addScore(20, q.x, q.y - 6);
@@ -834,12 +873,19 @@ function collectPickup(k, q) {
 function drawPowerIcon(type, cx, cy, r) {                        // round badge icon; r = radius in px
   ctx.save(); ctx.translate(cx, cy); ctx.scale(r / 10, r / 10);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fillStyle = type === 'spring' ? '#16a34a' : '#ea580c'; ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fillStyle = { spring: '#16a34a', grip: '#ea580c', slow: '#0284c7' }[type]; ctx.fill();
   ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
   if (type === 'spring') {                                       // coiled spring with an up arrow
     ctx.strokeStyle = '#ecfccb'; ctx.lineWidth = 1.8; ctx.beginPath();
     ctx.moveTo(-4, 6); ctx.lineTo(4, 4); ctx.lineTo(-4, 2); ctx.lineTo(4, 0); ctx.lineTo(-4, -2); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(-4, -3); ctx.lineTo(4, -3); ctx.closePath(); ctx.fill();
+  } else if (type === 'slow') {                                  // hourglass
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(-5, -7, 10, 1.8); ctx.fillRect(-5, 5.2, 10, 1.8);
+    ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(4, -5); ctx.lineTo(0.6, 0); ctx.lineTo(4, 5); ctx.lineTo(-4, 5); ctx.lineTo(-0.6, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#facc15';                                   // sand: a little left on top, a pile below
+    ctx.beginPath(); ctx.moveTo(-2, -2.5); ctx.lineTo(2, -2.5); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 1.5); ctx.lineTo(3.2, 5); ctx.lineTo(-3.2, 5); ctx.closePath(); ctx.fill();
   } else {                                                       // spiked boot
     ctx.fillStyle = '#fff7ed'; ctx.beginPath();
     ctx.moveTo(-3, -7); ctx.lineTo(2, -7); ctx.lineTo(2, 0); ctx.lineTo(7, 2); ctx.lineTo(7, 5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
@@ -861,7 +907,7 @@ function drawPickups() {
 }
 function drawAura() {                                            // soft coloured glow around the player while a powerup is active
   const p = player, cx = p.x + PW / 2, cy = p.y - camY + PH / 2, a = 0.5 + 0.2 * Math.sin(elapsed * 8);
-  [['spring', '#22c55e', 34], ['grip', '#f97316', 40]].forEach(([t, col, r]) => {
+  [['spring', '#22c55e', 34], ['grip', '#f97316', 40], ['slow', '#38bdf8', 46]].forEach(([t, col, r]) => {
     if (!(powerT[t] > 0)) return;
     const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, r);
     g.addColorStop(0, col + '00'); g.addColorStop(0.7, col + '44'); g.addColorStop(1, col + '00');
@@ -870,7 +916,7 @@ function drawAura() {                                            // soft coloure
 }
 function drawPowerHUD() {                                        // icon + shrinking bar under the score; blinks in the last 2s
   let row = 0;
-  for (const t of ['spring', 'grip']) {
+  for (const t of POWER_TYPES) {
     const left = powerT[t];
     if (!(left > 0)) continue;
     const y = 46 + row++ * 22;
@@ -892,7 +938,7 @@ const BEAM_THICK = 14;         // beam thickness in px
 const BEAM_LIFE = 24;          // ticks a beam stays deadly
 const BEAM_SLOT = 110;         // spacing of the beam "slots"; 110 - 14 thick = 96px clear gap (>= MIN_GAP)
 const MIN_GAP = 90;            // guaranteed clear vertical gap between neighbouring beams
-const BEAM_COLORS = { marinara: '#f43f5e', soggy: '#60a5fa', taxman: '#4ade80', lunk: '#c084fc' };
+const BEAM_COLORS = { batman: '#84cc16', superman: '#f97316', spongebob: '#facc15', aang: '#22d3ee', marinara: '#f43f5e', soggy: '#60a5fa', taxman: '#4ade80', lunk: '#c084fc' };
 let enemy = null;              // {state,t,age,side,x,homeX,volleys,beams:[y..],hit,chargeLen}
 let enemyCd = 0, enemyIntro = false, hitFlash = 0;
 let runNumber = 0, beamHits = 0;
@@ -1314,9 +1360,9 @@ function drawStatBars(ch, x, y) {                 // label on the left, 8 filled
   });
 }
 
-function drawThumbs() {                           // 2 rows of 6 small sprites; selected one gets a box
+function drawThumbs() {                           // 2 rows of 4 small sprites; selected one gets a box
   CHARACTERS.forEach((ch, i) => {
-    const x = 60 + (i % 6) * 60 + 12, y = 384 + Math.floor(i / 6) * 62;
+    const x = THUMB_X0 + (i % THUMB_COLS) * 60 + 12, y = 384 + Math.floor(i / THUMB_COLS) * 62;
     const locked = !isUnlocked(i);
     ctx.save();
     if (locked) ctx.globalAlpha = 0.3;

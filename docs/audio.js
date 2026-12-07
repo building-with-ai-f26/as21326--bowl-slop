@@ -216,6 +216,34 @@
       roots: 'D2 G2 C2 A1 D2 G2 C2 D2', bass: 'r r . r r r . r', drums: 'k . s . k k s .'
     },
 
+    // Brooding E minor: sparse twangy lead, relentless 8th-note surf bassline.
+    batman: {
+      bpm: 148, bar: 8, lead: 'p12', gate: 0.7,
+      melody: ['B4 . . B4 . . A4 .', 'G4 . . . . . . .', 'B4 . . B4 . . C5 .', 'B4 - - - A4 . . .',
+               'E5 . . D5 . . B4 .', 'C5 . . . . . B4 .', 'G4 . A4 . B4 . D5 .', 'E5 - - - . . . .'],
+      roots: 'E2 E2 C2 D2 E2 E2 C2 B1', bass: 'r r r r r r o r', drums: 'k h s h k h s h'
+    },
+    // Bright G-major march: wide 4th/5th leaps, dotted-feeling snare.
+    superman: {
+      bpm: 112, bar: 8, lead: 'p50', gate: 0.8,
+      melody: ['D5 . . G5 . . C6 .', 'B5 . A5 . G5 . . .', 'E5 . . A5 . . D6 .', 'C6 . B5 . A5 . . .',
+               'G5 . D5 G5 . D5 G5 .', 'A5 . E5 A5 . E5 A5 .', 'B5 . C6 . D6 . E6 .', 'D6 - - - G5 - - -'],
+      roots: 'G2 E2 C2 D2 G2 A2 D2 G2', bass: 'r . o . r . o .', drums: 'k . s . k . s s'
+    },
+    // Goofy island/sea-shanty bounce in D major with a swung (long-short) feel.
+    spongebob: {
+      bpm: 140, bar: 8, lead: 'p25', gate: 0.5, swing: 0.25,
+      melody: ['D5 . F#5 . A5 . F#5 .', 'G5 . E5 . C#5 . E5 .', 'D5 . F#5 . A5 . B5 A5', 'G5 F#5 E5 . D5 . . .',
+               'A5 . A5 B5 A5 . F#5 .', 'G5 . G5 A5 G5 . E5 .', 'F#5 . D5 . E5 . C#5 .', 'D5 . A4 . D5 - - .'],
+      roots: 'D2 A1 D2 G2 D2 G2 D2 A1', bass: 'r . f . o . f .', drums: 'k . h s k . h s'
+    },
+    // Airy D-major pentatonic: soft sine "flute" with vibrato, long legato notes.
+    aang: {
+      bpm: 120, bar: 8, lead: 'sine', gate: 1.0, vib: true, hi: 7,
+      melody: ['D5 - F#5 - A5 - . .', 'B5 - A5 - F#5 - . .', 'E5 - F#5 A5 B5 - A5 -', 'F#5 - E5 - D5 - . .',
+               'A5 - B5 - D6 - . .', 'B5 A5 F#5 - E5 - . .', 'F#5 - A5 - B5 A5 F#5 E5', 'D5 - - - . . . .'],
+      roots: 'D2 B1 G2 D2 A1 B1 G2 D2', bass: 'r . . . f . . .', drums: 'k . h . s . h h'
+    },
   };
 
   /* ---------- 4. The lookahead scheduler ---------- */

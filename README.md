@@ -5,7 +5,7 @@
 - **Builder:** Adam Shlomi (`@nimble-nipple`)
 - **Pod:** [Pod Name / Number]
 - **Product Page & Living PRD:** https://building-with-ai-f26.github.io/as21326--bowl-slop/
-- **Play the game (live, with the AI coach):** https://mount-neverest.vercel.app/game.html (laptop or phone). The GitHub Pages copy at https://building-with-ai-f26.github.io/as21326--bowl-slop/game.html has the game but no coach, because it has no server.
+- **Play the game (live, with the AI coach):** https://mount-neverest.vercel.app/game.html (laptop or phone). The old GitHub Pages game link (https://building-with-ai-f26.github.io/as21326--bowl-slop/game.html) forwards there.
 - **App:** runs locally with `node server.js` (Node 20.12+, no dependencies): `cp .env.example .env`, add your Anthropic API key, then open http://localhost:8123. Details in [`AGENTS.md`](./AGENTS.md). The live copy runs on Vercel: `docs/` is the site and `api/coach.js` is the coach, with the key kept in Vercel's environment variables. See [`SECURITY.md`](./SECURITY.md).
 
 ## Start here: Build 1
